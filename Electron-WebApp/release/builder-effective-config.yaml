@@ -1,0 +1,12 @@
+directories:
+  output: release
+  buildResources: build
+appId: com.survellance.system
+productName: Survellance System
+files:
+  - filter:
+      - dist/**/*
+      - electron.cjs
+win:
+  target: portable
+electronVersion: 40.3.0
