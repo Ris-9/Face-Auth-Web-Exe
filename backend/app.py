@@ -7,11 +7,13 @@ import os
 import sys
 import base64
 import numpy as np
+from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from io import BytesIO
 from PIL import Image
 import cv2
+from facenet_pytorch import MTCNN
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +29,7 @@ CORS(app)
 # Initialize components
 db = Database(os.path.join(os.path.dirname(__file__), 'face_auth.db'))
 face_recognition = None  # Lazy initialization
+multi_face_detector = None  # Lazy initialization
 liveness_detector = LivenessDetector()
 
 
@@ -38,6 +41,24 @@ def get_face_recognition():
         face_recognition = FaceRecognition()
         print("Model loaded successfully!")
     return face_recognition
+
+
+def get_multi_face_detector():
+    """Lazy initialization of keep-all MTCNN detector."""
+    global multi_face_detector
+    if multi_face_detector is None:
+        fr = get_face_recognition()
+        multi_face_detector = MTCNN(
+            image_size=160,
+            margin=20,
+            min_face_size=40,
+            thresholds=[0.6, 0.7, 0.7],
+            factor=0.709,
+            post_process=True,
+            device=fr.device,
+            keep_all=True
+        )
+    return multi_face_detector
 
 
 def decode_base64_image(image_data: str) -> np.ndarray:
@@ -70,6 +91,44 @@ def decode_base64_image(image_data: str) -> np.ndarray:
         bgr_array = rgb_array
     
     return bgr_array
+
+
+def detect_faces_for_proctoring(image: np.ndarray):
+    """Detect all high-confidence faces and return tensors plus boxes."""
+    detector = get_multi_face_detector()
+    rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    pil_image = Image.fromarray(rgb_image)
+
+    boxes, probs = detector.detect(pil_image)
+    face_tensors = detector(pil_image)
+
+    if boxes is None or probs is None or face_tensors is None:
+        return []
+
+    if hasattr(face_tensors, 'dim') and face_tensors.dim() == 3:
+        face_tensors = face_tensors.unsqueeze(0)
+
+    detections = []
+    for box, prob, face_tensor in zip(boxes, probs, face_tensors):
+        if prob is None or prob < 0.9 or face_tensor is None:
+            continue
+        detections.append({
+            'box': [float(value) for value in box],
+            'probability': float(prob),
+            'face_tensor': face_tensor
+        })
+    return detections
+
+
+def make_session_event(event_type: str, message: str, **extra):
+    """Build a timestamped proctoring session event."""
+    event = {
+        'type': event_type,
+        'timestamp': datetime.utcnow().isoformat(timespec='seconds') + 'Z',
+        'message': message
+    }
+    event.update(extra)
+    return event
 
 
 @app.route('/api/health', methods=['GET'])
@@ -304,6 +363,249 @@ def authenticate_user():
             'success': False, 
             'message': f'Authentication failed: {str(e)}',
             'authenticated': False
+        }), 500
+
+
+@app.route('/api/proctoring/start', methods=['POST'])
+def start_proctoring():
+    """Start a proctoring session for a registered user."""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'message': 'No data provided'}), 400
+
+        username = data.get('username', '').strip()
+        if not username:
+            return jsonify({'success': False, 'message': 'Username is required'}), 400
+
+        target_user = db.get_user_by_username(username)
+        if not target_user:
+            return jsonify({'success': False, 'message': f"User '{username}' not found"}), 404
+
+        max_warnings = max(1, int(data.get('max_warnings', 5)))
+        check_interval_seconds = max(2, int(data.get('check_interval_seconds', 3)))
+
+        success, message, session_id = db.start_proctoring_session(
+            target_user['id'],
+            max_warnings=max_warnings,
+            check_interval_seconds=check_interval_seconds
+        )
+        if not success or session_id is None:
+            return jsonify({'success': False, 'message': message}), 500
+
+        session = db.get_proctoring_session(session_id)
+        return jsonify({
+            'success': True,
+            'message': message,
+            'session': session
+        }), 201
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Failed to start proctoring session: {str(e)}'
+        }), 500
+
+
+@app.route('/api/proctoring/verify', methods=['POST'])
+def verify_proctoring_frame():
+    """Verify a single frame for an active proctoring session."""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'message': 'No data provided'}), 400
+
+        session_id = data.get('session_id')
+        username = data.get('username', '').strip()
+        image_data = data.get('image', '')
+
+        if session_id is None:
+            return jsonify({'success': False, 'message': 'session_id is required'}), 400
+        if not username:
+            return jsonify({'success': False, 'message': 'Username is required'}), 400
+        if not image_data:
+            return jsonify({'success': False, 'message': 'Image is required'}), 400
+
+        session = db.get_proctoring_session(int(session_id))
+        if not session:
+            return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+        if session['status'] != 'active':
+            return jsonify({
+                'success': False,
+                'message': f"Session is already {session['status']}",
+                'session': session
+            }), 409
+        if session['username'] != username:
+            return jsonify({
+                'success': False,
+                'message': 'Session user does not match the requested username'
+            }), 400
+
+        try:
+            image = decode_base64_image(image_data)
+        except Exception as e:
+            return jsonify({
+                'success': False,
+                'message': f'Invalid image data: {str(e)}'
+            }), 400
+
+        detections = detect_faces_for_proctoring(image)
+        warning_reason = None
+        similarity = None
+        face_box = None
+        face_probability = None
+        status = 'active'
+
+        if len(detections) == 0:
+            warning_reason = 'no_face'
+        elif len(detections) > 1:
+            warning_reason = 'multiple_faces'
+        else:
+            fr = get_face_recognition()
+            target_user = db.get_user_by_username(username)
+            face_detection = detections[0]
+            face_box = face_detection['box']
+            face_probability = face_detection['probability']
+            query_embedding = fr.get_embedding_from_tensor(face_detection['face_tensor'])
+            is_match, similarity = fr.verify_face(query_embedding, target_user['embedding'])
+
+            if not is_match:
+                warning_reason = 'wrong_face'
+
+        if warning_reason is None:
+            event = make_session_event(
+                'verification_passed',
+                f'Frame verified for {username}',
+                similarity=float(similarity) if similarity is not None else None
+            )
+            update_success, update_message = db.update_proctoring_warnings(
+                int(session_id),
+                session['warnings_count'],
+                event=event
+            )
+            if not update_success:
+                return jsonify({'success': False, 'message': update_message}), 500
+
+            updated_session = db.get_proctoring_session(int(session_id))
+            return jsonify({
+                'success': True,
+                'verified': True,
+                'message': 'User verified successfully',
+                'reason': None,
+                'similarity': float(similarity),
+                'bounding_box': face_box,
+                'probability': face_probability,
+                'session': updated_session,
+                'should_terminate': False
+            }), 200
+
+        next_warnings = session['warnings_count'] + 1
+        reached_limit = next_warnings >= session['max_warnings']
+        if reached_limit:
+            status = 'terminated'
+
+        event = make_session_event(
+            'verification_failed',
+            f'Verification warning: {warning_reason}',
+            reason=warning_reason,
+            warnings_count=next_warnings
+        )
+        update_success, update_message = db.update_proctoring_warnings(
+            int(session_id),
+            next_warnings,
+            status=status,
+            termination_reason=warning_reason if reached_limit else session['termination_reason'],
+            event=event
+        )
+        if not update_success:
+            return jsonify({'success': False, 'message': update_message}), 500
+
+        updated_session = db.get_proctoring_session(int(session_id))
+        return jsonify({
+            'success': True,
+            'verified': False,
+            'message': 'Proctoring verification failed',
+            'reason': warning_reason,
+            'similarity': float(similarity) if similarity is not None else None,
+            'session': updated_session,
+            'should_terminate': reached_limit
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Proctoring verification failed: {str(e)}'
+        }), 500
+
+
+@app.route('/api/proctoring/end', methods=['POST'])
+def end_proctoring():
+    """End a proctoring session manually or after termination."""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'message': 'No data provided'}), 400
+
+        session_id = data.get('session_id')
+        if session_id is None:
+            return jsonify({'success': False, 'message': 'session_id is required'}), 400
+
+        session = db.get_proctoring_session(int(session_id))
+        if not session:
+            return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+
+        requested_status = data.get('status', '').strip() or session['status']
+        if requested_status == 'active':
+            requested_status = 'completed_pass'
+
+        termination_reason = data.get('termination_reason')
+        event_message = (
+            'Session terminated after warning limit reached'
+            if requested_status == 'terminated'
+            else 'Session ended manually'
+        )
+        event = make_session_event(
+            'session_ended',
+            event_message,
+            final_status=requested_status,
+            termination_reason=termination_reason
+        )
+
+        success, message = db.end_proctoring_session(
+            int(session_id),
+            requested_status,
+            termination_reason=termination_reason,
+            event=event
+        )
+        if not success:
+            return jsonify({'success': False, 'message': message}), 500
+
+        updated_session = db.get_proctoring_session(int(session_id))
+        return jsonify({
+            'success': True,
+            'message': message,
+            'session': updated_session
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Failed to end proctoring session: {str(e)}'
+        }), 500
+
+
+@app.route('/api/proctoring/sessions', methods=['GET'])
+def list_proctoring_sessions():
+    """List recent proctoring sessions for management views."""
+    try:
+        limit = max(1, min(int(request.args.get('limit', 100)), 500))
+        sessions = db.get_proctoring_sessions(limit=limit)
+        return jsonify({
+            'success': True,
+            'sessions': sessions,
+            'count': len(sessions)
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Failed to fetch proctoring sessions: {str(e)}'
         }), 500
 
 

@@ -24,6 +24,7 @@ class Database:
         """Create database and tables if they don't exist."""
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         cursor = self.conn.cursor()
+        cursor.execute('PRAGMA foreign_keys = ON')
         
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS users (
@@ -60,6 +61,27 @@ class Database:
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
                 UNIQUE(collection_id, user_id)
             )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS proctoring_sessions (
+                session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                warnings_count INTEGER NOT NULL DEFAULT 0,
+                max_warnings INTEGER NOT NULL DEFAULT 5,
+                check_interval_seconds INTEGER NOT NULL DEFAULT 3,
+                termination_reason TEXT,
+                event_log TEXT NOT NULL DEFAULT '[]',
+                start_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                end_time TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE INDEX IF NOT EXISTS idx_proctoring_user_status
+            ON proctoring_sessions(user_id, status)
         ''')
         
         self.conn.commit()
@@ -201,6 +223,195 @@ class Database:
         cursor = self.conn.cursor()
         cursor.execute('SELECT COUNT(*) FROM users')
         return cursor.fetchone()[0]
+
+    def _load_event_log(self, event_log: Optional[str]) -> List[dict]:
+        """Parse event log JSON safely."""
+        if not event_log:
+            return []
+        try:
+            parsed = json.loads(event_log)
+            return parsed if isinstance(parsed, list) else []
+        except json.JSONDecodeError:
+            return []
+
+    def _serialize_event_log(self, events: List[dict]) -> str:
+        """Serialize proctoring event logs."""
+        return json.dumps(events)
+
+    def _format_proctoring_session_row(self, row) -> dict:
+        """Convert a session row into a response-friendly dict."""
+        return {
+            'session_id': row[0],
+            'user_id': row[1],
+            'username': row[2],
+            'status': row[3],
+            'warnings_count': row[4],
+            'max_warnings': row[5],
+            'check_interval_seconds': row[6],
+            'termination_reason': row[7],
+            'event_log': self._load_event_log(row[8]),
+            'start_time': row[9],
+            'end_time': row[10]
+        }
+
+    def start_proctoring_session(
+        self,
+        user_id: int,
+        max_warnings: int = 5,
+        check_interval_seconds: int = 3
+    ) -> Tuple[bool, str, Optional[int]]:
+        """Create a new active proctoring session."""
+        try:
+            cursor = self.conn.cursor()
+            events = [{
+                'type': 'session_started',
+                'timestamp': datetime.utcnow().isoformat(timespec='seconds') + 'Z',
+                'message': 'Proctoring session started'
+            }]
+            cursor.execute(
+                '''
+                INSERT INTO proctoring_sessions (
+                    user_id, status, warnings_count, max_warnings,
+                    check_interval_seconds, event_log
+                )
+                VALUES (?, 'active', 0, ?, ?, ?)
+                ''',
+                (
+                    user_id,
+                    max_warnings,
+                    check_interval_seconds,
+                    self._serialize_event_log(events)
+                )
+            )
+            self.conn.commit()
+            return True, 'Proctoring session started', cursor.lastrowid
+        except Exception as e:
+            return False, f'Error starting proctoring session: {str(e)}', None
+
+    def get_proctoring_session(self, session_id: int) -> Optional[dict]:
+        """Get a single proctoring session with username."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            '''
+            SELECT
+                ps.session_id, ps.user_id, u.username, ps.status, ps.warnings_count,
+                ps.max_warnings, ps.check_interval_seconds, ps.termination_reason,
+                ps.event_log, ps.start_time, ps.end_time
+            FROM proctoring_sessions ps
+            JOIN users u ON u.id = ps.user_id
+            WHERE ps.session_id = ?
+            ''',
+            (session_id,)
+        )
+        row = cursor.fetchone()
+        return self._format_proctoring_session_row(row) if row else None
+
+    def update_proctoring_warnings(
+        self,
+        session_id: int,
+        warnings_count: int,
+        status: Optional[str] = None,
+        termination_reason: Optional[str] = None,
+        event: Optional[dict] = None
+    ) -> Tuple[bool, str]:
+        """Update warning count and append an optional event."""
+        try:
+            session = self.get_proctoring_session(session_id)
+            if not session:
+                return False, 'Proctoring session not found'
+
+            events = session['event_log']
+            if event:
+                events.append(event)
+
+            next_status = status or session['status']
+            next_end_time = (
+                datetime.utcnow().isoformat(sep=' ', timespec='seconds')
+                if next_status != 'active' and session['end_time'] is None
+                else session['end_time']
+            )
+
+            cursor = self.conn.cursor()
+            cursor.execute(
+                '''
+                UPDATE proctoring_sessions
+                SET warnings_count = ?,
+                    status = ?,
+                    termination_reason = ?,
+                    event_log = ?,
+                    end_time = ?
+                WHERE session_id = ?
+                ''',
+                (
+                    warnings_count,
+                    next_status,
+                    termination_reason if termination_reason is not None else session['termination_reason'],
+                    self._serialize_event_log(events),
+                    next_end_time,
+                    session_id
+                )
+            )
+            self.conn.commit()
+            return True, 'Proctoring session updated'
+        except Exception as e:
+            return False, f'Error updating proctoring session: {str(e)}'
+
+    def end_proctoring_session(
+        self,
+        session_id: int,
+        status: str,
+        termination_reason: Optional[str] = None,
+        event: Optional[dict] = None
+    ) -> Tuple[bool, str]:
+        """Mark a proctoring session as completed or terminated."""
+        try:
+            session = self.get_proctoring_session(session_id)
+            if not session:
+                return False, 'Proctoring session not found'
+
+            events = session['event_log']
+            if event:
+                events.append(event)
+
+            cursor = self.conn.cursor()
+            cursor.execute(
+                '''
+                UPDATE proctoring_sessions
+                SET status = ?,
+                    termination_reason = ?,
+                    event_log = ?,
+                    end_time = CURRENT_TIMESTAMP
+                WHERE session_id = ?
+                ''',
+                (
+                    status,
+                    termination_reason if termination_reason is not None else session['termination_reason'],
+                    self._serialize_event_log(events),
+                    session_id
+                )
+            )
+            self.conn.commit()
+            return True, 'Proctoring session ended'
+        except Exception as e:
+            return False, f'Error ending proctoring session: {str(e)}'
+
+    def get_proctoring_sessions(self, limit: int = 100) -> List[dict]:
+        """List recent proctoring sessions."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            '''
+            SELECT
+                ps.session_id, ps.user_id, u.username, ps.status, ps.warnings_count,
+                ps.max_warnings, ps.check_interval_seconds, ps.termination_reason,
+                ps.event_log, ps.start_time, ps.end_time
+            FROM proctoring_sessions ps
+            JOIN users u ON u.id = ps.user_id
+            ORDER BY ps.session_id DESC
+            LIMIT ?
+            ''',
+            (limit,)
+        )
+        return [self._format_proctoring_session_row(row) for row in cursor.fetchall()]
     
     # ── Collection Methods ─────────────────────────────────────────────
     
@@ -219,9 +430,15 @@ class Database:
     def get_all_collections(self) -> List[dict]:
         """List all collections."""
         cursor = self.conn.cursor()
-        cursor.execute('SELECT id, name, created_at FROM collections ORDER BY name')
+        cursor.execute('''
+            SELECT c.id, c.name, c.created_at, COUNT(cm.user_id) AS user_count
+            FROM collections c
+            LEFT JOIN collection_members cm ON c.id = cm.collection_id
+            GROUP BY c.id, c.name, c.created_at
+            ORDER BY c.name
+        ''')
         return [
-            {'id': row[0], 'name': row[1], 'created_at': row[2]}
+            {'id': row[0], 'name': row[1], 'created_at': row[2], 'user_count': row[3]}
             for row in cursor.fetchall()
         ]
     

@@ -7,6 +7,7 @@ import Collections from './components/Collections';
 import Surveillance from './components/Surveillance';
 import Management from './components/Management';
 import HomePage from './components/HomePage';
+import Proctoring from './components/Proctoring';
 
 const API_BASE_URL = 'http://localhost:5000/api';
 
@@ -36,6 +37,7 @@ function App() {
     { id: 'dashboard', label: 'Dashboard', icon: Activity },
     { id: 'register', label: 'Register User', icon: Camera },
     { id: 'authenticate', label: 'Authenticate', icon: Shield },
+    { id: 'proctoring', label: 'Proctoring', icon: Shield },
     { id: 'collections', label: 'Collections', icon: Database },
     { id: 'surveillance', label: 'Surveillance', icon: Eye },
     { id: 'management', label: 'Management', icon: Users },
@@ -53,6 +55,8 @@ function App() {
         return <Register {...props} />;
       case 'authenticate':
         return <Authenticate {...props} />;
+      case 'proctoring':
+        return <Proctoring {...props} />;
       case 'collections':
         return <Collections {...props} />;
       case 'surveillance':
