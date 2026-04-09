@@ -39,10 +39,14 @@ env/
 *.db
 *.sqlite3
 face_auth.db
+backend/*.db
+backend/*.sqlite3
 
 # PyTorch models cache
 *.pt
 *.pth
+.cache/
+torch_cache/
 
 # Logs
 *.log
@@ -78,3 +82,22 @@ htmlcov/
 *.temp
 tmp/
 temp/
+
+# Local app/runtime artifacts
+backend/uploads/
+backend/instance/
+backend/.pytest_cache/
+chrome-extension/*.zip
+chrome-extension/*.crx
+chrome-extension/.env
+chrome-extension/.env.local
+
+# Keep the Chrome extension source and unpacked build files in Git
+!chrome-extension/
+!chrome-extension/README.md
+!chrome-extension/manifest.json
+!chrome-extension/*.html
+!chrome-extension/*.js
+!chrome-extension/*.css
+!chrome-extension/src/
+!chrome-extension/src/**

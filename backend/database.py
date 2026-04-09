@@ -412,6 +412,29 @@ class Database:
             (limit,)
         )
         return [self._format_proctoring_session_row(row) for row in cursor.fetchall()]
+
+    def delete_proctoring_session(self, session_id: int) -> Tuple[bool, str]:
+        """Delete a single proctoring session."""
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute('DELETE FROM proctoring_sessions WHERE session_id = ?', (session_id,))
+            if cursor.rowcount > 0:
+                self.conn.commit()
+                return True, 'Proctoring session deleted'
+            return False, 'Proctoring session not found'
+        except Exception as e:
+            return False, f'Error deleting proctoring session: {str(e)}'
+
+    def delete_all_proctoring_sessions(self) -> Tuple[bool, str, int]:
+        """Delete all proctoring sessions."""
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute('DELETE FROM proctoring_sessions')
+            deleted = cursor.rowcount if cursor.rowcount is not None else 0
+            self.conn.commit()
+            return True, 'All proctoring sessions deleted', deleted
+        except Exception as e:
+            return False, f'Error deleting all proctoring sessions: {str(e)}', 0
     
     # ── Collection Methods ─────────────────────────────────────────────
     

@@ -222,7 +222,7 @@ const Management = ({ apiUrl }) => {
       <div className="mt-8">
         <div className="mb-4">
           <h2 className="text-xl font-bold text-zinc-900">Proctoring Sessions</h2>
-          <p className="text-sm text-zinc-500 mt-1">Recent monitoring history stored in SQLite</p>
+          <p className="text-sm text-zinc-500 mt-1">Recent monitoring history cached by the current backend run</p>
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">

@@ -1,1 +1,16 @@
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
 *.exe filter=lfs diff=lfs merge=lfs -text
+*.db binary
+*.sqlite3 binary
+*.pt binary
+*.pth binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.docx binary
