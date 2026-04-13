@@ -24,9 +24,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// Electron-WebApp/node_modules/react/cjs/react.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
     "use strict";
     (function() {
       function defineDeprecationWarning(methodName, info) {
@@ -996,9 +996,9 @@ var require_react_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/index.js
+// ../Electron-WebApp/node_modules/react/index.js
 var require_react = __commonJS({
-  "Electron-WebApp/node_modules/react/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1008,9 +1008,9 @@ var require_react = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
+// ../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
+  "../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
     "use strict";
     (function() {
       function performWorkUntilDeadline() {
@@ -1267,9 +1267,9 @@ var require_scheduler_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/index.js
+// ../Electron-WebApp/node_modules/scheduler/index.js
 var require_scheduler = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1279,9 +1279,9 @@ var require_scheduler = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
     "use strict";
     (function() {
       function noop() {
@@ -1523,9 +1523,9 @@ var require_react_dom_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/index.js
+// ../Electron-WebApp/node_modules/react-dom/index.js
 var require_react_dom = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -1536,9 +1536,9 @@ var require_react_dom = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
     "use strict";
     (function() {
       function findHook(fiber, id) {
@@ -21435,9 +21435,9 @@ var require_react_dom_client_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/client.js
+// ../Electron-WebApp/node_modules/react-dom/client.js
 var require_client = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -21448,9 +21448,9 @@ var require_client = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
     "use strict";
     (function() {
       function getComponentNameFromType(type) {
@@ -21705,9 +21705,9 @@ var require_react_jsx_runtime_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/jsx-runtime.js
+// ../Electron-WebApp/node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS({
-  "Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -21717,11 +21717,11 @@ var require_jsx_runtime = __commonJS({
   }
 });
 
-// chrome-extension/src/proctor.entry.jsx
+// src/proctor.entry.jsx
 var import_react2 = __toESM(require_react());
 var import_client = __toESM(require_client());
 
-// chrome-extension/src/common.jsx
+// src/common.jsx
 var import_react = __toESM(require_react());
 var import_jsx_runtime = __toESM(require_jsx_runtime());
 function cx(...values) {
@@ -21860,7 +21860,7 @@ function PageShell({ kicker, title, subtitle, children }) {
   ] });
 }
 
-// chrome-extension/src/proctor.entry.jsx
+// src/proctor.entry.jsx
 var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 function ProctorApp() {
   const params = (0, import_react2.useMemo)(() => new URLSearchParams(window.location.search), []);
@@ -21878,6 +21878,7 @@ function ProctorApp() {
   const intervalRef = (0, import_react2.useRef)(null);
   const verifyingRef = (0, import_react2.useRef)(false);
   const sessionRef = (0, import_react2.useRef)(null);
+  const lastTabWarningTimeRef = (0, import_react2.useRef)(0);
   const registerCapture = useCapturePhoto({ previewHeight: 220 });
   (0, import_react2.useEffect)(() => {
     sessionRef.current = session;
@@ -21887,6 +21888,28 @@ function ProctorApp() {
       setBackendUrl(response.backendUrl);
     }).catch((error) => addActivity("Backend Error", error.message));
     return () => stopLiveCamera();
+  }, []);
+  (0, import_react2.useEffect)(() => {
+    const onStorageChanged = (changes, areaName) => {
+      if (areaName !== "session") return;
+      if (changes.proctorTabWarning?.newValue) {
+        const warning = changes.proctorTabWarning.newValue;
+        addActivity("Tab Warning \u26A0\uFE0F", "A new tab was opened during proctoring.");
+        chrome.storage.session.get("proctorSessionState").then((result) => {
+          const updatedSession = result.proctorSessionState;
+          if (updatedSession) {
+            sessionRef.current = updatedSession;
+            setSession(updatedSession);
+            if (warning.shouldTerminate) {
+              stopLiveCamera();
+              addActivity("Session Terminated", "Proctoring terminated: too many tab switches.");
+            }
+          }
+        });
+      }
+    };
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    return () => chrome.storage.onChanged.removeListener(onStorageChanged);
   }, []);
   (0, import_react2.useEffect)(() => {
     if (!liveCameraActive || !liveStreamRef.current || !liveVideoRef.current) {
@@ -22046,6 +22069,39 @@ function ProctorApp() {
     }
     verifyingRef.current = true;
     try {
+      const tabs = await chrome.tabs.query({});
+      let externalTabs = 0;
+      for (const t of tabs) {
+        const url = t.pendingUrl || t.url || "";
+        if (url && url.startsWith(chrome.runtime.getURL(""))) continue;
+        if (url.startsWith("chrome-devtools://")) continue;
+        externalTabs++;
+      }
+      if (externalTabs > 1) {
+        const now = Date.now();
+        if (now - lastTabWarningTimeRef.current > 3e3) {
+          lastTabWarningTimeRef.current = now;
+          const wData = await fetchJson(`${backendUrl}/proctoring/warn`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              session_id: activeSession.session_id,
+              reason: "multiple_tabs",
+              message: `Multiple tabs are open (${externalTabs} active external tabs).`
+            })
+          });
+          if (wData.session) {
+            sessionRef.current = wData.session;
+            setSession(wData.session);
+            await sendMessage({ type: "SET_PROCTOR_SESSION_STATE", sessionState: wData.session });
+            addActivity("Tab Warning \u26A0\uFE0F", `Multiple tabs detected. Close unauthorized tabs immediately or your session will terminate.`);
+          }
+          if (wData.should_terminate) {
+            await handleTermination(wData.reason, wData.session);
+            return;
+          }
+        }
+      }
       const data = await fetchJson(`${backendUrl}/proctoring/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -22062,7 +22118,16 @@ function ProctorApp() {
         await handleTermination(data.reason, data.session);
       }
     } catch (error) {
-      addActivity("Verification Error", error.message);
+      if (error.message.toLowerCase().includes("not found")) {
+        window.clearInterval(intervalRef.current);
+        stopLiveCamera();
+        sessionRef.current = null;
+        setSession(null);
+        sendMessage({ type: "CLEAR_PROCTOR_SESSION_STATE" });
+        addActivity("Session Was Closed", "The proctoring session was deleted remotely.");
+      } else {
+        addActivity("Verification Error", error.message);
+      }
     } finally {
       verifyingRef.current = false;
     }
@@ -22101,7 +22166,15 @@ function ProctorApp() {
       await sendMessage({ type: "CLEAR_PROCTOR_SESSION_STATE" });
       addActivity("Proctoring Ended", `Session ${data.session.session_id} ended manually.`);
     } catch (error) {
-      addActivity("End Failed", error.message);
+      if (error.message.toLowerCase().includes("not found")) {
+        stopLiveCamera();
+        sessionRef.current = null;
+        setSession(null);
+        sendMessage({ type: "CLEAR_PROCTOR_SESSION_STATE" });
+        addActivity("Ended Orphaned Session", "Cleaned up local state because the session was deleted remotely.");
+      } else {
+        addActivity("End Failed", error.message);
+      }
     }
   };
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
@@ -22109,7 +22182,7 @@ function ProctorApp() {
     {
       kicker: "User Proctoring",
       title: "Register and start proctoring",
-      subtitle: "Capture one temporary registration photo first. The proctoring identity stays in memory only for this session, while the live camera keeps verifying every few seconds.",
+      subtitle: "Capture a registration photo to create your identity for this session. The proctoring session is logged securely, while the live camera performs continuous facial verification.",
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "panel", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel-header", children: [
@@ -22128,7 +22201,7 @@ function ProctorApp() {
               registerCapture.cameraElement,
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "actions", style: { marginTop: 14 }, children: [
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-primary", onClick: registerCapture.onCaptureClick, disabled: registerCapture.busy, children: registerCapture.captureButtonLabel }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: registerUser, children: "Register Temporarily" })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: registerUser, children: "Register Face" })
               ] })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "surface-card", children: [

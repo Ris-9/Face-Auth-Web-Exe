@@ -19,6 +19,7 @@ function ProctorApp() {
   const intervalRef = useRef(null);
   const verifyingRef = useRef(false);
   const sessionRef = useRef(null);
+  const lastTabWarningTimeRef = useRef(0);
   const registerCapture = useCapturePhoto({ previewHeight: 220 });
 
   useEffect(() => {
@@ -30,6 +31,34 @@ function ProctorApp() {
       setBackendUrl(response.backendUrl);
     }).catch((error) => addActivity('Backend Error', error.message));
     return () => stopLiveCamera();
+  }, []);
+
+  // Listen for tab warnings from the service worker
+  useEffect(() => {
+    const onStorageChanged = (changes, areaName) => {
+      if (areaName !== 'session') return;
+
+      if (changes.proctorTabWarning?.newValue) {
+        const warning = changes.proctorTabWarning.newValue;
+        addActivity('Tab Warning ⚠️', 'A new tab was opened during proctoring.');
+
+        chrome.storage.session.get('proctorSessionState').then((result) => {
+          const updatedSession = result.proctorSessionState;
+          if (updatedSession) {
+            sessionRef.current = updatedSession;
+            setSession(updatedSession);
+
+            if (warning.shouldTerminate) {
+              stopLiveCamera();
+              addActivity('Session Terminated', 'Proctoring terminated: too many tab switches.');
+            }
+          }
+        });
+      }
+    };
+
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    return () => chrome.storage.onChanged.removeListener(onStorageChanged);
   }, []);
 
   useEffect(() => {
@@ -208,6 +237,45 @@ function ProctorApp() {
     }
     verifyingRef.current = true;
     try {
+      // 1. Check open tabs
+      const tabs = await chrome.tabs.query({});
+      let externalTabs = 0;
+      for (const t of tabs) {
+        const url = t.pendingUrl || t.url || '';
+        if (url && url.startsWith(chrome.runtime.getURL(''))) continue;
+        if (url.startsWith('chrome-devtools://')) continue;
+        externalTabs++;
+      }
+
+      if (externalTabs > 1) {
+        const now = Date.now();
+        // Give a 3-second cooldown between warnings for keeping tabs open
+        if (now - lastTabWarningTimeRef.current > 3000) {
+          lastTabWarningTimeRef.current = now;
+          const wData = await fetchJson(`${backendUrl}/proctoring/warn`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              session_id: activeSession.session_id,
+              reason: 'multiple_tabs',
+              message: `Multiple tabs are open (${externalTabs} active external tabs).`
+            })
+          });
+
+          if (wData.session) {
+            sessionRef.current = wData.session;
+            setSession(wData.session);
+            await sendMessage({ type: 'SET_PROCTOR_SESSION_STATE', sessionState: wData.session });
+            addActivity('Tab Warning ⚠️', `Multiple tabs detected. Close unauthorized tabs immediately or your session will terminate.`);
+          }
+          if (wData.should_terminate) {
+            await handleTermination(wData.reason, wData.session);
+            return;
+          }
+        }
+      }
+
+      // 2. Perform Face Auth
       const data = await fetchJson(`${backendUrl}/proctoring/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -224,7 +292,16 @@ function ProctorApp() {
         await handleTermination(data.reason, data.session);
       }
     } catch (error) {
-      addActivity('Verification Error', error.message);
+      if (error.message.toLowerCase().includes('not found')) {
+        window.clearInterval(intervalRef.current);
+        stopLiveCamera();
+        sessionRef.current = null;
+        setSession(null);
+        sendMessage({ type: 'CLEAR_PROCTOR_SESSION_STATE' });
+        addActivity('Session Was Closed', 'The proctoring session was deleted remotely.');
+      } else {
+        addActivity('Verification Error', error.message);
+      }
     } finally {
       verifyingRef.current = false;
     }
@@ -265,7 +342,15 @@ function ProctorApp() {
       await sendMessage({ type: 'CLEAR_PROCTOR_SESSION_STATE' });
       addActivity('Proctoring Ended', `Session ${data.session.session_id} ended manually.`);
     } catch (error) {
-      addActivity('End Failed', error.message);
+      if (error.message.toLowerCase().includes('not found')) {
+        stopLiveCamera();
+        sessionRef.current = null;
+        setSession(null);
+        sendMessage({ type: 'CLEAR_PROCTOR_SESSION_STATE' });
+        addActivity('Ended Orphaned Session', 'Cleaned up local state because the session was deleted remotely.');
+      } else {
+        addActivity('End Failed', error.message);
+      }
     }
   };
 
@@ -273,7 +358,7 @@ function ProctorApp() {
     <PageShell
       kicker="User Proctoring"
       title="Register and start proctoring"
-      subtitle="Capture one temporary registration photo first. The proctoring identity stays in memory only for this session, while the live camera keeps verifying every few seconds."
+      subtitle="Capture a registration photo to create your identity for this session. The proctoring session is logged securely, while the live camera performs continuous facial verification."
     >
       <section className="panel">
         <div className="panel-header">
@@ -298,7 +383,7 @@ function ProctorApp() {
                 {registerCapture.captureButtonLabel}
               </button>
               <button className="btn btn-success" onClick={registerUser}>
-                Register Temporarily
+                Register Face
               </button>
             </div>
           </div>

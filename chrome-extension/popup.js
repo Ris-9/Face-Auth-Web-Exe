@@ -24,9 +24,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// Electron-WebApp/node_modules/react/cjs/react.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
     "use strict";
     (function() {
       function defineDeprecationWarning(methodName, info) {
@@ -996,9 +996,9 @@ var require_react_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/index.js
+// ../Electron-WebApp/node_modules/react/index.js
 var require_react = __commonJS({
-  "Electron-WebApp/node_modules/react/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1008,9 +1008,9 @@ var require_react = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
+// ../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
+  "../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
     "use strict";
     (function() {
       function performWorkUntilDeadline() {
@@ -1267,9 +1267,9 @@ var require_scheduler_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/index.js
+// ../Electron-WebApp/node_modules/scheduler/index.js
 var require_scheduler = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1279,9 +1279,9 @@ var require_scheduler = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
     "use strict";
     (function() {
       function noop() {
@@ -1523,9 +1523,9 @@ var require_react_dom_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/index.js
+// ../Electron-WebApp/node_modules/react-dom/index.js
 var require_react_dom = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -1536,9 +1536,9 @@ var require_react_dom = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
     "use strict";
     (function() {
       function findHook(fiber, id) {
@@ -21435,9 +21435,9 @@ var require_react_dom_client_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/client.js
+// ../Electron-WebApp/node_modules/react-dom/client.js
 var require_client = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -21448,9 +21448,9 @@ var require_client = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
     "use strict";
     (function() {
       function getComponentNameFromType(type) {
@@ -21705,9 +21705,9 @@ var require_react_jsx_runtime_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/jsx-runtime.js
+// ../Electron-WebApp/node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS({
-  "Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -21717,11 +21717,11 @@ var require_jsx_runtime = __commonJS({
   }
 });
 
-// chrome-extension/src/popup.entry.jsx
+// src/popup.entry.jsx
 var import_react2 = __toESM(require_react());
 var import_client = __toESM(require_client());
 
-// chrome-extension/src/common.jsx
+// src/common.jsx
 var import_react = __toESM(require_react());
 var import_jsx_runtime = __toESM(require_jsx_runtime());
 async function sendMessage(message) {
@@ -21742,7 +21742,7 @@ function PageShell({ kicker, title, subtitle, children }) {
   ] });
 }
 
-// chrome-extension/src/popup.entry.jsx
+// src/popup.entry.jsx
 var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 function PopupApp() {
   const [status, setStatus] = (0, import_react2.useState)("");

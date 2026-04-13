@@ -48,8 +48,8 @@ Follow these steps to set up the project locally.
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Ris-9/face-auth-project.git
-cd face_auth_project
+git clone https://github.com/Ris-9/Face-Auth-Web-Exe.git
+cd Face-Auth-Web-Exe
 ```
 
 ### 2. Backend Setup (Python)
@@ -105,7 +105,7 @@ To run the full system, you need **two** terminals open: one for the backend and
 ### Terminal 1: Start the Backend API
 
 ```bash
-# Make sure you are in the root 'face_auth_project' folder and your env is active
+# Make sure you are in the root folder and your env is active
 python run_backend.py
 ```
 *You should see: `Starting server on http://localhost:5000`*
@@ -140,6 +140,20 @@ npm run dist
 3.  The output installer/executable will be generated in the `Electron-WebApp/release` folder (e.g., `Surveillance System Setup 1.0.0.exe`).
 
 > **Note**: The Python backend is currently external. For a fully portable app, you would typically bundle the Python executable using PyInstaller and spawn it from Electron, or keep ensuring the user runs the backend script alongside the app.
+
+---
+
+## 🧩 Installing the Chrome Extension
+
+To use the browser extension component for protected sites and browser proctoring:
+
+1. Open Chrome and go to `chrome://extensions/`
+2. Enable **Developer mode** in the top right corner.
+3. Click "Load unpacked" and select the `chrome-extension` folder from this project.
+4. The extension will install. As an admin, you can now configure protected sites.
+
+> **Note**: The extension requires the backend API (`run_backend.py`) to be running.
+
 
 ---
 

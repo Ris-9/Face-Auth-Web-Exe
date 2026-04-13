@@ -16,6 +16,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   await clearTabState(tabId);
 });
 
+
+
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   const nextUrl = changeInfo.url || tab.url;
   if (!nextUrl || isExtensionPage(nextUrl)) {
@@ -118,17 +120,12 @@ async function handleMessage(message, sender) {
 async function ensureDefaults() {
   const storage = await chrome.storage.local.get([
     'backendUrl',
-    'protectedSites',
-    'adminProfile',
     'activityLogs'
   ]);
   const updates = {};
 
   if (!storage.backendUrl) {
     updates.backendUrl = DEFAULT_BACKEND_URL;
-  }
-  if (!storage.protectedSites) {
-    updates.protectedSites = {};
   }
   if (!storage.activityLogs) {
     updates.activityLogs = [];
@@ -169,11 +166,34 @@ async function getActiveTabContext() {
 }
 
 async function getAdminState() {
-  const local = await chrome.storage.local.get(['adminProfile', 'backendUrl', 'protectedSites']);
+  const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+  let adminProfile = null;
+  let protectedSites = {};
+
+  try {
+    const adminRes = await fetch(`${backendUrl}/extension/admin`);
+    const adminData = await adminRes.json();
+    if (adminData.success && adminData.admin) {
+      adminProfile = {
+        username: adminData.admin.username,
+        user_id: adminData.admin.user_id,
+        createdAt: adminData.admin.created_at
+      };
+    }
+  } catch (e) { /* backend unavailable */ }
+
+  try {
+    const sitesRes = await fetch(`${backendUrl}/extension/protected-sites`);
+    const sitesData = await sitesRes.json();
+    if (sitesData.success) {
+      protectedSites = sitesData.protectedSites || {};
+    }
+  } catch (e) { /* backend unavailable */ }
+
   return {
-    backendUrl: local.backendUrl || DEFAULT_BACKEND_URL,
-    adminProfile: local.adminProfile || null,
-    protectedSites: local.protectedSites || {},
+    backendUrl,
+    adminProfile,
+    protectedSites,
     proctorSessionState: (await chrome.storage.session.get('proctorSessionState')).proctorSessionState || null
   };
 }
@@ -182,11 +202,21 @@ async function setAdminProfile(username) {
   if (!username) {
     throw new Error('Admin username is required');
   }
+  const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+  const response = await fetch(`${backendUrl}/extension/admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username })
+  });
+  const data = await response.json();
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to set admin');
+  }
   const adminProfile = {
-    username,
-    createdAt: new Date().toISOString()
+    username: data.admin.username,
+    user_id: data.admin.user_id,
+    createdAt: data.admin.created_at
   };
-  await chrome.storage.local.set({ adminProfile });
   await addActivityLog('Admin Registered', `${username} became the extension administrator.`);
   return { adminProfile };
 }
@@ -195,27 +225,36 @@ async function saveProtectedSite(origin) {
   if (!origin) {
     throw new Error('Site origin is required');
   }
-
-  const protectedSites = await getProtectedSites();
-  protectedSites[origin] = {
-    origin,
-    updatedAt: new Date().toISOString()
-  };
-  await chrome.storage.local.set({ protectedSites });
+  const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+  const response = await fetch(`${backendUrl}/extension/protected-sites`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ origin })
+  });
+  const data = await response.json();
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to save protected site');
+  }
   await addActivityLog('Protected Site Saved', `${origin} now requires face verification.`);
-  return { protectedSites };
+  return { protectedSites: data.protectedSites };
 }
 
 async function removeProtectedSite(origin) {
   if (!origin) {
     throw new Error('Site origin is required');
   }
-
-  const protectedSites = await getProtectedSites();
-  delete protectedSites[origin];
-  await chrome.storage.local.set({ protectedSites });
+  const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+  const response = await fetch(`${backendUrl}/extension/protected-sites`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ origin })
+  });
+  const data = await response.json();
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to remove protected site');
+  }
   await addActivityLog('Protected Site Removed', `${origin} was removed from protected sites.`);
-  return { protectedSites };
+  return { protectedSites: data.protectedSites };
 }
 
 async function openAdminDashboard() {
@@ -286,6 +325,14 @@ async function completeTabAuth({ targetTabId, targetUrl, origin, username, close
   await chrome.tabs.update(targetTabId, { url: targetUrl, active: true });
   await addActivityLog('User Authenticated', `${username} unlocked ${origin}.`);
 
+  // If proctoring is active, store target info for tab monitoring
+  const proctorSession = (await chrome.storage.session.get('proctorSessionState')).proctorSessionState;
+  if (proctorSession && proctorSession.status === 'active') {
+    await chrome.storage.session.set({
+      proctorTarget: { targetTabId, targetUrl, origin, username }
+    });
+  }
+
   if (closeCurrentTab && typeof currentTabId === 'number' && currentTabId !== targetTabId) {
     try {
       await chrome.tabs.remove(currentTabId);
@@ -339,7 +386,7 @@ async function setProctorSessionState(sessionState) {
 }
 
 async function clearProctorSessionState() {
-  await chrome.storage.session.remove('proctorSessionState');
+  await chrome.storage.session.remove(['proctorSessionState', 'proctorTarget', 'proctorTabWarning']);
   await addActivityLog('Proctor Session Cleared', 'Live proctor session state was cleared.');
   return { success: true };
 }
@@ -418,7 +465,15 @@ async function buildPageState(tabId, url) {
 }
 
 async function getProtectedSites() {
-  return (await chrome.storage.local.get('protectedSites')).protectedSites || {};
+  const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+  try {
+    const response = await fetch(`${backendUrl}/extension/protected-sites`);
+    const data = await response.json();
+    if (data.success) {
+      return data.protectedSites || {};
+    }
+  } catch (e) { /* backend unavailable */ }
+  return {};
 }
 
 async function resolveActiveTarget() {
@@ -454,7 +509,25 @@ async function clearTabState(tabId) {
   }
   const proctorPageTabId = (await chrome.storage.session.get('proctorPageTabId')).proctorPageTabId;
   if (proctorPageTabId === tabId) {
-    await chrome.storage.session.remove('proctorPageTabId');
+    // The user manually closed the proctoring tab! End the backend session.
+    const sessionState = (await chrome.storage.session.get('proctorSessionState')).proctorSessionState;
+    if (sessionState && sessionState.session_id) {
+      const backendUrl = (await chrome.storage.local.get('backendUrl')).backendUrl || DEFAULT_BACKEND_URL;
+      try {
+        await fetch(`${backendUrl}/proctoring/end`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: sessionState.session_id,
+            status: 'completed_pass'
+          })
+        });
+        await addActivityLog('Proctoring Closed', `Session ${sessionState.session_id} ended because the tab was closed.`);
+      } catch (e) {
+        // Backend might be unavailable, ignore
+      }
+    }
+    await chrome.storage.session.remove(['proctorPageTabId', 'proctorSessionState', 'proctorTarget', 'proctorTabWarning']);
   }
   const tabStates = await getAllTabStates();
   delete tabStates[String(tabId)];
@@ -490,3 +563,4 @@ function getOrigin(url) {
 function isExtensionPage(url) {
   return url.startsWith(chrome.runtime.getURL(''));
 }
+

@@ -20,6 +20,7 @@ from facenet_pytorch import MTCNN
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from database import Database
+from extension_db import ExtensionDatabase
 from face_recognition_module import FaceRecognition
 from liveness_detection import LivenessDetector
 
@@ -29,6 +30,7 @@ CORS(app)
 
 # Initialize components
 db = Database(os.path.join(os.path.dirname(__file__), 'face_auth.db'))
+ext_db = ExtensionDatabase(os.path.join(os.path.dirname(__file__), 'extension.db'))
 face_recognition = None  # Lazy initialization
 multi_face_detector = None  # Lazy initialization
 liveness_detector = LivenessDetector()
@@ -147,6 +149,7 @@ def get_proctoring_user(username: str):
     if cached_user:
         return {
             'id': None,
+            'ext_user_id': cached_user.get('ext_user_id'),
             'username': username,
             'embedding': cached_user['embedding'],
             'created_at': cached_user['created_at'],
@@ -156,6 +159,9 @@ def get_proctoring_user(username: str):
     target_user = db.get_user_by_username(username)
     if target_user:
         target_user['source'] = 'database'
+        # Resolve ext_user_id from extension DB
+        ext_user = ext_db.get_user_by_username(username)
+        target_user['ext_user_id'] = ext_user['user_id'] if ext_user else None
     return target_user
 
 
@@ -164,12 +170,14 @@ def clone_proctoring_session(session: dict) -> dict:
     return {
         'session_id': session['session_id'],
         'user_id': session['user_id'],
+        'ext_user_id': session.get('ext_user_id'),
         'username': session['username'],
         'status': session['status'],
         'warnings_count': session['warnings_count'],
         'max_warnings': session['max_warnings'],
         'check_interval_seconds': session['check_interval_seconds'],
         'termination_reason': session['termination_reason'],
+        'target_origin': session.get('target_origin'),
         'event_log': list(session['event_log']),
         'start_time': session['start_time'],
         'end_time': session['end_time']
@@ -192,16 +200,36 @@ def list_cached_proctoring_sessions(limit: int = 100):
     return [clone_proctoring_session(session) for session in sessions[:limit]]
 
 
-def create_proctoring_session(username: str, identity: dict, max_warnings: int, check_interval_seconds: int):
-    """Create and cache an in-memory proctoring session."""
+def create_proctoring_session(username: str, identity: dict, max_warnings: int, check_interval_seconds: int, target_origin: str = None):
+    """Create and cache an in-memory proctoring session, and persist to extension DB."""
     global next_proctoring_session_id
 
+    # Persist to extension DB
+    ext_user_id = identity.get('ext_user_id')
+    if ext_user_id:
+        success, msg, db_session_id = ext_db.start_proctoring_session(
+            user_id=ext_user_id,
+            username=username,
+            max_warnings=max_warnings,
+            check_interval_seconds=check_interval_seconds,
+            target_origin=target_origin
+        )
+    else:
+        db_session_id = None
+
     with proctoring_lock:
-        session_id = next_proctoring_session_id
-        next_proctoring_session_id += 1
+        # Use the DB session ID if available, otherwise use in-memory counter
+        if db_session_id is not None:
+            session_id = db_session_id
+            next_proctoring_session_id = max(next_proctoring_session_id, session_id + 1)
+        else:
+            session_id = next_proctoring_session_id
+            next_proctoring_session_id += 1
+
         session = {
             'session_id': session_id,
             'user_id': identity['id'],
+            'ext_user_id': ext_user_id,
             'username': username,
             'user_source': identity.get('source', 'database'),
             'status': 'active',
@@ -209,6 +237,7 @@ def create_proctoring_session(username: str, identity: dict, max_warnings: int, 
             'max_warnings': max_warnings,
             'check_interval_seconds': check_interval_seconds,
             'termination_reason': None,
+            'target_origin': target_origin,
             'event_log': [
                 make_session_event('session_started', 'Proctoring session started')
             ],
@@ -335,6 +364,14 @@ def register_user():
         
         # Get face recognition model
         fr = get_face_recognition()
+        
+        # Check for multiple faces
+        detections = detect_faces_for_proctoring(image)
+        if len(detections) > 1:
+            return jsonify({
+                'success': False,
+                'message': f'Multiple faces detected ({len(detections)}). Only one person should be visible during registration.'
+            }), 400
         
         # Detect face and get bounding box
         face_tensor, face_box = fr.detect_face(image)
@@ -531,13 +568,20 @@ def start_proctoring():
         if not target_user:
             return jsonify({'success': False, 'message': f"User '{username}' not found"}), 404
 
+        # Ensure ext_user_id exists
+        if not target_user.get('ext_user_id'):
+            ext_uid, _ = ext_db.get_or_create_user(username)
+            target_user['ext_user_id'] = ext_uid
+
         max_warnings = max(1, int(data.get('max_warnings', 5)))
         check_interval_seconds = max(2, int(data.get('check_interval_seconds', 3)))
+        target_origin = data.get('target_origin', '').strip() or None
         session = create_proctoring_session(
             username,
             target_user,
             max_warnings=max_warnings,
-            check_interval_seconds=check_interval_seconds
+            check_interval_seconds=check_interval_seconds,
+            target_origin=target_origin
         )
         return jsonify({
             'success': True,
@@ -553,7 +597,7 @@ def start_proctoring():
 
 @app.route('/api/proctoring/register', methods=['POST'])
 def register_proctoring_user():
-    """Register a temporary proctoring user in memory only."""
+    """Register a proctoring user interface and save the identity securely."""
     try:
         data = request.get_json()
 
@@ -577,6 +621,15 @@ def register_proctoring_user():
             }), 400
 
         fr = get_face_recognition()
+
+        # Check for multiple faces
+        detections = detect_faces_for_proctoring(image)
+        if len(detections) > 1:
+            return jsonify({
+                'success': False,
+                'message': f'Multiple faces detected ({len(detections)}). Only one person should be visible during registration.'
+            }), 400
+
         face_tensor, face_box = fr.detect_face(image)
 
         if face_tensor is None:
@@ -596,20 +649,26 @@ def register_proctoring_user():
                 }), 400
 
         embedding = fr.get_embedding_from_tensor(face_tensor)
+
+        # Create extension user with UUID
+        ext_user_id, _ = ext_db.get_or_create_user(username)
+
         with proctoring_lock:
             proctoring_users[username] = {
                 'embedding': embedding,
-                'created_at': utc_timestamp()
+                'created_at': utc_timestamp(),
+                'ext_user_id': ext_user_id
             }
 
         return jsonify({
             'success': True,
-            'message': f"Temporary proctoring user '{username}' registered",
+            'message': f"Proctoring user '{username}' registered",
             'user': {
                 'id': None,
+                'user_id': ext_user_id,
                 'username': username,
                 'created_at': proctoring_users[username]['created_at'],
-                'scope': 'temporary'
+                'scope': 'session'
             }
         }), 201
     except Exception as e:
@@ -734,6 +793,16 @@ def verify_proctoring_frame():
         )
         if not updated_session:
             return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+
+        # Sync to extension DB
+        ext_db.update_proctoring_session(
+            int(session_id),
+            warnings_count=next_warnings,
+            status=status,
+            termination_reason=warning_reason if reached_limit else None,
+            event=event
+        )
+
         return jsonify({
             'success': True,
             'verified': False,
@@ -791,6 +860,15 @@ def end_proctoring():
         )
         if not updated_session:
             return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+
+        # Sync to extension DB
+        ext_db.end_proctoring_session(
+            int(session_id),
+            status=requested_status,
+            termination_reason=termination_reason,
+            event=event
+        )
+
         return jsonify({
             'success': True,
             'message': 'Proctoring session ended',
@@ -803,12 +881,80 @@ def end_proctoring():
         }), 500
 
 
+@app.route('/api/proctoring/warn', methods=['POST'])
+def warn_proctoring():
+    """Add a warning to an active proctoring session programmatically (e.g., tab switch)."""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'message': 'No data provided'}), 400
+
+        session_id = data.get('session_id')
+        reason = data.get('reason', 'unknown').strip()
+        message = data.get('message', '').strip()
+
+        if session_id is None:
+            return jsonify({'success': False, 'message': 'session_id is required'}), 400
+
+        session = get_cached_proctoring_session(int(session_id))
+        if not session:
+            return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+        if session['status'] != 'active':
+            return jsonify({
+                'success': False,
+                'message': f"Session is already {session['status']}",
+                'session': session
+            }), 409
+
+        next_warnings = session['warnings_count'] + 1
+        reached_limit = next_warnings >= session['max_warnings']
+        status = 'terminated' if reached_limit else 'active'
+
+        event = make_session_event(
+            'warning_issued',
+            message or f'Warning: {reason}',
+            reason=reason,
+            warnings_count=next_warnings
+        )
+        updated_session = update_cached_proctoring_session(
+            int(session_id),
+            next_warnings,
+            status=status,
+            termination_reason=reason if reached_limit else session['termination_reason'],
+            event=event
+        )
+        if not updated_session:
+            return jsonify({'success': False, 'message': 'Proctoring session not found'}), 404
+
+        # Sync to extension DB
+        ext_db.update_proctoring_session(
+            int(session_id),
+            warnings_count=next_warnings,
+            status=status,
+            termination_reason=reason if reached_limit else None,
+            event=event
+        )
+
+        return jsonify({
+            'success': True,
+            'message': f'Warning added: {reason}',
+            'reason': reason,
+            'session': updated_session,
+            'should_terminate': reached_limit
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Failed to add warning: {str(e)}'
+        }), 500
+
+
 @app.route('/api/proctoring/sessions', methods=['GET'])
 def list_proctoring_sessions():
-    """List recent cached proctoring sessions for management views."""
+    """List proctoring sessions from the extension database."""
     try:
         limit = max(1, min(int(request.args.get('limit', 100)), 500))
-        sessions = list_cached_proctoring_sessions(limit=limit)
+        sessions = ext_db.list_proctoring_sessions(limit=limit)
         return jsonify({
             'success': True,
             'sessions': sessions,
@@ -823,10 +969,10 @@ def list_proctoring_sessions():
 
 @app.route('/api/proctoring/sessions/<int:session_id>', methods=['DELETE'])
 def delete_proctoring_session(session_id: int):
-    """Delete a cached proctoring session."""
+    """Delete a proctoring session from cache and database."""
     try:
-        success = delete_cached_proctoring_session(session_id)
-        message = 'Proctoring session deleted' if success else 'Proctoring session not found'
+        delete_cached_proctoring_session(session_id)
+        success, message = ext_db.delete_proctoring_session(session_id)
         status = 200 if success else 404
         return jsonify({'success': success, 'message': message}), status
     except Exception as e:
@@ -838,9 +984,10 @@ def delete_proctoring_session(session_id: int):
 
 @app.route('/api/proctoring/sessions', methods=['DELETE'])
 def delete_all_proctoring_sessions():
-    """Delete all cached proctoring sessions."""
+    """Delete all proctoring sessions from cache and database."""
     try:
-        deleted = clear_cached_proctoring_sessions()
+        clear_cached_proctoring_sessions()
+        success, message, deleted = ext_db.delete_all_proctoring_sessions()
         return jsonify({
             'success': True,
             'message': 'All proctoring sessions deleted',
@@ -1159,6 +1306,138 @@ def surveillance_match():
         }), 500
 
 
+# ── Extension Endpoints ────────────────────────────────────────────
+
+@app.route('/api/extension/admin', methods=['GET'])
+def get_extension_admin():
+    """Get the current admin user."""
+    try:
+        admin = ext_db.get_admin()
+        return jsonify({
+            'success': True,
+            'admin': admin
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/admin', methods=['POST'])
+def set_extension_admin():
+    """Set the admin user. Creates the user if needed."""
+    try:
+        data = request.get_json()
+        username = data.get('username', '').strip() if data else ''
+        if not username:
+            return jsonify({'success': False, 'message': 'Username is required'}), 400
+
+        success, message, user_id = ext_db.set_admin(username)
+        if success:
+            admin = ext_db.get_admin()
+            return jsonify({
+                'success': True,
+                'message': message,
+                'admin': admin
+            }), 200
+        return jsonify({'success': False, 'message': message}), 500
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/users', methods=['POST'])
+def create_extension_user():
+    """Create or get an extension user by username. Returns the user_id."""
+    try:
+        data = request.get_json()
+        username = data.get('username', '').strip() if data else ''
+        if not username:
+            return jsonify({'success': False, 'message': 'Username is required'}), 400
+
+        user_id, was_created = ext_db.get_or_create_user(username)
+        user = ext_db.get_user(user_id)
+        return jsonify({
+            'success': True,
+            'user': user,
+            'created': was_created
+        }), 201 if was_created else 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/users', methods=['GET'])
+def list_extension_users():
+    """List all extension users."""
+    try:
+        users = ext_db.get_all_users()
+        return jsonify({
+            'success': True,
+            'users': users,
+            'count': len(users)
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/protected-sites', methods=['GET'])
+def list_protected_sites():
+    """List all protected sites."""
+    try:
+        sites = ext_db.get_protected_sites()
+        sites_map = ext_db.get_protected_sites_map()
+        return jsonify({
+            'success': True,
+            'sites': sites,
+            'protectedSites': sites_map,
+            'count': len(sites)
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/protected-sites', methods=['POST'])
+def add_protected_site():
+    """Add a protected site."""
+    try:
+        data = request.get_json()
+        origin = data.get('origin', '').strip() if data else ''
+        added_by = data.get('added_by', '').strip() if data else None
+        if not origin:
+            return jsonify({'success': False, 'message': 'Origin is required'}), 400
+
+        success, message = ext_db.add_protected_site(origin, added_by=added_by or None)
+        if success:
+            sites_map = ext_db.get_protected_sites_map()
+            return jsonify({
+                'success': True,
+                'message': message,
+                'protectedSites': sites_map
+            }), 201
+        return jsonify({'success': False, 'message': message}), 409
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/extension/protected-sites', methods=['DELETE'])
+def remove_protected_site_endpoint():
+    """Remove a protected site by origin."""
+    try:
+        data = request.get_json()
+        origin = data.get('origin', '').strip() if data else ''
+        if not origin:
+            return jsonify({'success': False, 'message': 'Origin is required'}), 400
+
+        success, message = ext_db.remove_protected_site(origin)
+        if success:
+            sites_map = ext_db.get_protected_sites_map()
+            return jsonify({
+                'success': True,
+                'message': message,
+                'protectedSites': sites_map
+            }), 200
+        return jsonify({'success': False, 'message': message}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
 if __name__ == '__main__':
     print("=" * 50)
     print("Face Authentication API Server")
@@ -1169,4 +1448,3 @@ if __name__ == '__main__':
     
     # Run the server
     app.run(host='0.0.0.0', port=5000, debug=True)
-

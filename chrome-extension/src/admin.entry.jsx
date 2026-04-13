@@ -16,9 +16,12 @@ function AdminApp() {
   const [siteInput, setSiteInput] = useState('');
   const [selectedLogIds, setSelectedLogIds] = useState([]);
   const [selectedSessionIds, setSelectedSessionIds] = useState([]);
+  const [authError, setAuthError] = useState('');
+  const [isOrphaned, setIsOrphaned] = useState(false);
   const capture = useCapturePhoto({ previewHeight: 220 });
 
   const hasAdmin = Boolean(adminProfile);
+  const needsRegistration = !hasAdmin || isOrphaned;
 
   useEffect(() => {
     hydrate();
@@ -40,6 +43,8 @@ function AdminApp() {
     if (adminState.adminProfile) {
       setAdminUsername(adminState.adminProfile.username);
     }
+    setIsOrphaned(false);
+    setAuthError('');
 
     const logsResponse = await sendMessage({ type: 'GET_ACTIVITY_LOGS' });
     setActivityLogs(logsResponse.activityLogs || []);
@@ -82,39 +87,71 @@ function AdminApp() {
   }, [siteInput]);
 
   const registerAdmin = async () => {
+    setAuthError('');
     if (!adminUsername.trim()) {
-      await log('Admin Username Required', 'Enter an admin username before registration.', 'warning');
+      setAuthError('Enter an admin username before registration.');
       return;
     }
     if (!capture.capturedImage) {
-      await log('Photo Required', 'Capture an admin photo before registration.', 'warning');
+      setAuthError('Capture an admin photo before registration.');
       return;
     }
     try {
-      await fetchJson(`${backendUrl}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: adminUsername.trim(),
-          image: capture.capturedImage
-        })
-      });
+      let isExisting = false;
+      try {
+        await fetchJson(`${backendUrl}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: adminUsername.trim(),
+            image: capture.capturedImage
+          })
+        });
+      } catch (err) {
+        if (err.message.includes('already exists')) {
+          isExisting = true;
+          // Authenticate to prove identity since the user is in the database
+          const authData = await fetchJson(`${backendUrl}/authenticate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: adminUsername.trim(),
+              image: capture.capturedImage
+            })
+          });
+          if (!authData.authenticated) {
+            throw new Error('Face does not match the existing user. Authentication failed.');
+          }
+        } else {
+          throw err;
+        }
+      }
+
       const response = await sendMessage({ type: 'SET_ADMIN_PROFILE', username: adminUsername.trim() });
       setAdminProfile(response.adminProfile);
+      setIsOrphaned(false);
+
+      if (isExisting) {
+        setAuthenticated(true);
+        await loadRecentSessions();
+      }
+
       await log('Admin Registered', `${adminUsername.trim()} can now unlock the admin dashboard.`);
     } catch (error) {
+      setAuthError(`Registration failed: ${error.message}`);
       await log('Admin Registration Failed', error.message, 'warning');
     }
   };
 
   const verifyAdmin = async () => {
+    setAuthError('');
     const username = adminProfile?.username || adminUsername.trim();
     if (!username) {
-      await log('No Admin Configured', 'Register the admin first before verifying.', 'warning');
+      setAuthError('Register the admin first before verifying.');
       return;
     }
     if (!capture.capturedImage) {
-      await log('Photo Required', 'Capture an admin photo before verifying.', 'warning');
+      setAuthError('Capture an admin photo before verifying.');
       return;
     }
     try {
@@ -133,6 +170,12 @@ function AdminApp() {
       await loadRecentSessions();
       await log('Admin Verified', `${username} unlocked the admin dashboard.`);
     } catch (error) {
+      if (error.message.toLowerCase().includes('not found')) {
+        setIsOrphaned(true);
+        setAuthError(`User '${username}' was not found in the main database. They may have been deleted. Please register a new administrator.`);
+      } else {
+        setAuthError(`Verification failed: ${error.message}`);
+      }
       await log('Admin Verification Failed', error.message, 'warning');
     }
   };
@@ -192,8 +235,8 @@ function AdminApp() {
   return (
     <PageShell
       kicker="Admin Dashboard"
-      title={hasAdmin ? 'Admin face verification' : 'First-time admin registration'}
-      subtitle={hasAdmin ? 'Verify the registered administrator to access protected sites, sessions, and logs.' : 'Set up the first administrator through face registration before using the extension dashboard.'}
+      title={hasAdmin && !isOrphaned ? 'Admin face verification' : 'Admin registration setup'}
+      subtitle={hasAdmin && !isOrphaned ? 'Verify the registered administrator to access protected sites, sessions, and logs.' : 'Set up the administrator through face registration before using the extension dashboard.'}
     >
       {!authenticated ? (
         <section className="panel panel-compact">
@@ -204,21 +247,25 @@ function AdminApp() {
                 <input
                   value={adminUsername}
                   onChange={(event) => setAdminUsername(event.target.value)}
-                  disabled={hasAdmin}
+                  disabled={!needsRegistration}
                   placeholder="Enter admin username"
                 />
               </label>
               {capture.cameraElement}
+              {authError && (
+                <div style={{ color: 'var(--red-500)', fontSize: '0.85rem', marginTop: 8, padding: '8px 12px', background: 'var(--red-900)', borderRadius: 4, opacity: 0.9 }}>
+                  {authError}
+                </div>
+              )}
               <div className="actions" style={{ marginTop: 14 }}>
                 <button className="btn btn-primary" onClick={capture.onCaptureClick} disabled={capture.busy}>
                   {capture.captureButtonLabel}
                 </button>
-                {!hasAdmin && (
+                {needsRegistration ? (
                   <button className="btn btn-success" onClick={registerAdmin}>
-                    Register Admin
+                    {isOrphaned ? 'Overwrite Admin' : 'Register Admin'}
                   </button>
-                )}
-                {hasAdmin && (
+                ) : (
                   <button className="btn btn-success" onClick={verifyAdmin}>
                     Verify Admin
                   </button>

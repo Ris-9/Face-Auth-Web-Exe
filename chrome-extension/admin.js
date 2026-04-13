@@ -24,9 +24,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// Electron-WebApp/node_modules/react/cjs/react.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/cjs/react.development.js"(exports, module) {
     "use strict";
     (function() {
       function defineDeprecationWarning(methodName, info) {
@@ -996,9 +996,9 @@ var require_react_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/index.js
+// ../Electron-WebApp/node_modules/react/index.js
 var require_react = __commonJS({
-  "Electron-WebApp/node_modules/react/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1008,9 +1008,9 @@ var require_react = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
+// ../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
+  "../Electron-WebApp/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
     "use strict";
     (function() {
       function performWorkUntilDeadline() {
@@ -1267,9 +1267,9 @@ var require_scheduler_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/scheduler/index.js
+// ../Electron-WebApp/node_modules/scheduler/index.js
 var require_scheduler = __commonJS({
-  "Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/scheduler/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1279,9 +1279,9 @@ var require_scheduler = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
     "use strict";
     (function() {
       function noop() {
@@ -1523,9 +1523,9 @@ var require_react_dom_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/index.js
+// ../Electron-WebApp/node_modules/react-dom/index.js
 var require_react_dom = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/index.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -1536,9 +1536,9 @@ var require_react_dom = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
+// ../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
     "use strict";
     (function() {
       function findHook(fiber, id) {
@@ -21435,9 +21435,9 @@ var require_react_dom_client_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react-dom/client.js
+// ../Electron-WebApp/node_modules/react-dom/client.js
 var require_client = __commonJS({
-  "Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react-dom/client.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -21448,9 +21448,9 @@ var require_client = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
+// ../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS({
-  "Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
+  "../Electron-WebApp/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
     "use strict";
     (function() {
       function getComponentNameFromType(type) {
@@ -21705,9 +21705,9 @@ var require_react_jsx_runtime_development = __commonJS({
   }
 });
 
-// Electron-WebApp/node_modules/react/jsx-runtime.js
+// ../Electron-WebApp/node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS({
-  "Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
+  "../Electron-WebApp/node_modules/react/jsx-runtime.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -21717,11 +21717,11 @@ var require_jsx_runtime = __commonJS({
   }
 });
 
-// chrome-extension/src/admin.entry.jsx
+// src/admin.entry.jsx
 var import_react2 = __toESM(require_react());
 var import_client = __toESM(require_client());
 
-// chrome-extension/src/common.jsx
+// src/common.jsx
 var import_react = __toESM(require_react());
 var import_jsx_runtime = __toESM(require_jsx_runtime());
 function cx(...values) {
@@ -21860,7 +21860,7 @@ function PageShell({ kicker, title, subtitle, children }) {
   ] });
 }
 
-// chrome-extension/src/admin.entry.jsx
+// src/admin.entry.jsx
 var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 function AdminApp() {
   const [backendUrl, setBackendUrl] = (0, import_react2.useState)("http://127.0.0.1:5000/api");
@@ -21876,8 +21876,11 @@ function AdminApp() {
   const [siteInput, setSiteInput] = (0, import_react2.useState)("");
   const [selectedLogIds, setSelectedLogIds] = (0, import_react2.useState)([]);
   const [selectedSessionIds, setSelectedSessionIds] = (0, import_react2.useState)([]);
+  const [authError, setAuthError] = (0, import_react2.useState)("");
+  const [isOrphaned, setIsOrphaned] = (0, import_react2.useState)(false);
   const capture = useCapturePhoto({ previewHeight: 220 });
   const hasAdmin = Boolean(adminProfile);
+  const needsRegistration = !hasAdmin || isOrphaned;
   (0, import_react2.useEffect)(() => {
     hydrate();
     const listener = async (changes, areaName) => {
@@ -21897,6 +21900,8 @@ function AdminApp() {
     if (adminState.adminProfile) {
       setAdminUsername(adminState.adminProfile.username);
     }
+    setIsOrphaned(false);
+    setAuthError("");
     const logsResponse = await sendMessage({ type: "GET_ACTIVITY_LOGS" });
     setActivityLogs(logsResponse.activityLogs || []);
     try {
@@ -21932,38 +21937,66 @@ function AdminApp() {
     }
   }, [siteInput]);
   const registerAdmin = async () => {
+    setAuthError("");
     if (!adminUsername.trim()) {
-      await log("Admin Username Required", "Enter an admin username before registration.", "warning");
+      setAuthError("Enter an admin username before registration.");
       return;
     }
     if (!capture.capturedImage) {
-      await log("Photo Required", "Capture an admin photo before registration.", "warning");
+      setAuthError("Capture an admin photo before registration.");
       return;
     }
     try {
-      await fetchJson(`${backendUrl}/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: adminUsername.trim(),
-          image: capture.capturedImage
-        })
-      });
+      let isExisting = false;
+      try {
+        await fetchJson(`${backendUrl}/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: adminUsername.trim(),
+            image: capture.capturedImage
+          })
+        });
+      } catch (err) {
+        if (err.message.includes("already exists")) {
+          isExisting = true;
+          const authData = await fetchJson(`${backendUrl}/authenticate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: adminUsername.trim(),
+              image: capture.capturedImage
+            })
+          });
+          if (!authData.authenticated) {
+            throw new Error("Face does not match the existing user. Authentication failed.");
+          }
+        } else {
+          throw err;
+        }
+      }
       const response = await sendMessage({ type: "SET_ADMIN_PROFILE", username: adminUsername.trim() });
       setAdminProfile(response.adminProfile);
+      setIsOrphaned(false);
+      if (isExisting) {
+        setAuthenticated(true);
+        await loadRecentSessions();
+      }
       await log("Admin Registered", `${adminUsername.trim()} can now unlock the admin dashboard.`);
     } catch (error) {
+      setAuthError(`Registration failed: ${error.message}`);
       await log("Admin Registration Failed", error.message, "warning");
     }
   };
   const verifyAdmin = async () => {
+    setAuthError("");
     const username = adminProfile?.username || adminUsername.trim();
     if (!username) {
-      await log("No Admin Configured", "Register the admin first before verifying.", "warning");
+      setAuthError("Register the admin first before verifying.");
       return;
     }
     if (!capture.capturedImage) {
-      await log("Photo Required", "Capture an admin photo before verifying.", "warning");
+      setAuthError("Capture an admin photo before verifying.");
       return;
     }
     try {
@@ -21982,6 +22015,12 @@ function AdminApp() {
       await loadRecentSessions();
       await log("Admin Verified", `${username} unlocked the admin dashboard.`);
     } catch (error) {
+      if (error.message.toLowerCase().includes("not found")) {
+        setIsOrphaned(true);
+        setAuthError(`User '${username}' was not found in the main database. They may have been deleted. Please register a new administrator.`);
+      } else {
+        setAuthError(`Verification failed: ${error.message}`);
+      }
       await log("Admin Verification Failed", error.message, "warning");
     }
   };
@@ -22032,8 +22071,8 @@ function AdminApp() {
     PageShell,
     {
       kicker: "Admin Dashboard",
-      title: hasAdmin ? "Admin face verification" : "First-time admin registration",
-      subtitle: hasAdmin ? "Verify the registered administrator to access protected sites, sessions, and logs." : "Set up the first administrator through face registration before using the extension dashboard.",
+      title: hasAdmin && !isOrphaned ? "Admin face verification" : "Admin registration setup",
+      subtitle: hasAdmin && !isOrphaned ? "Verify the registered administrator to access protected sites, sessions, and logs." : "Set up the administrator through face registration before using the extension dashboard.",
       children: !authenticated ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "panel panel-compact", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "auth-grid", children: [
         /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "field", children: [
@@ -22043,16 +22082,16 @@ function AdminApp() {
               {
                 value: adminUsername,
                 onChange: (event) => setAdminUsername(event.target.value),
-                disabled: hasAdmin,
+                disabled: !needsRegistration,
                 placeholder: "Enter admin username"
               }
             )
           ] }),
           capture.cameraElement,
+          authError && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { color: "var(--red-500)", fontSize: "0.85rem", marginTop: 8, padding: "8px 12px", background: "var(--red-900)", borderRadius: 4, opacity: 0.9 }, children: authError }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "actions", style: { marginTop: 14 }, children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-primary", onClick: capture.onCaptureClick, disabled: capture.busy, children: capture.captureButtonLabel }),
-            !hasAdmin && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: registerAdmin, children: "Register Admin" }),
-            hasAdmin && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: verifyAdmin, children: "Verify Admin" })
+            needsRegistration ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: registerAdmin, children: isOrphaned ? "Overwrite Admin" : "Register Admin" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-success", onClick: verifyAdmin, children: "Verify Admin" })
           ] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "surface-card", children: [
